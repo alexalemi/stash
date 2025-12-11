@@ -1,0 +1,64 @@
+#!/bin/bash
+# stash - A simple stack-based note system
+#
+# Inspired by Andrej Karpathy's tweet about keeping a running stack of notes.
+# Push things to the top, review when you get around to it.
+#
+# Usage:
+#   stash                  Open editor with timestamp prepended, write your note
+#   stash "quick note"     Push a timestamped note without opening editor
+#   stash push "note"      Same as above (explicit)
+#   stash peek             Show the top note
+#   stash pop              Remove and show the top note
+#   stash edit             Open the entire file in your editor
+#
+# Notes are stored in ~/stash.txt
+# Set $EDITOR to change the default editor (vim)
+
+set -euo pipefail
+
+STASH_FILE="${HOME}/stash.txt"
+EDITOR="${EDITOR:-vim}"
+
+# Ensure file exists
+[[ -f "$STASH_FILE" ]] || touch "$STASH_FILE"
+
+timestamp() {
+    date '+%Y-%m-%dT%H:%M'
+}
+
+case "${1:-}" in
+    push)
+        # stash push "note"
+        [[ -z "${2:-}" ]] && { echo "Usage: stash push \"note\"" >&2; exit 1; }
+        tmp=$(mktemp)
+        echo "$(timestamp) $2" | cat - "$STASH_FILE" > "$tmp" && mv "$tmp" "$STASH_FILE"
+        ;;
+    pop)
+        [[ -s "$STASH_FILE" ]] || { echo "stash is empty" >&2; exit 1; }
+        head -n 1 "$STASH_FILE"
+        tmp=$(mktemp)
+        tail -n +2 "$STASH_FILE" > "$tmp" && mv "$tmp" "$STASH_FILE"
+        ;;
+    peek)
+        [[ -s "$STASH_FILE" ]] || { echo "stash is empty" >&2; exit 1; }
+        head -n 1 "$STASH_FILE"
+        ;;
+    edit)
+        "$EDITOR" "$STASH_FILE"
+        ;;
+    *)
+        # Default: if arg provided, quick push; otherwise open editor with timestamp
+        if [[ -n "${1:-}" ]]; then
+            # stash "note" - quick push
+            tmp=$(mktemp)
+            echo "$(timestamp) $1" | cat - "$STASH_FILE" > "$tmp" && mv "$tmp" "$STASH_FILE"
+        else
+            # stash - open editor with timestamp prepended
+            tmp=$(mktemp)
+            echo "$(timestamp) " | cat - "$STASH_FILE" > "$tmp"
+            "$EDITOR" "$tmp"
+            mv "$tmp" "$STASH_FILE"
+        fi
+        ;;
+esac
